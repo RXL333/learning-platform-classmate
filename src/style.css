@@ -136,6 +136,10 @@ button, input { font-family: inherit; }
 .session-badge.started { color: #37847f; background: #e5f3ef; }
 .attendance-panel { border: 1px solid #e3eceb; border-radius: 10px; box-shadow: 0 5px 18px #1e55540a; }
 .controls-head h2, .list-tools h2 { color: #294647; }
+.session-progress { margin-top: 20px; padding-top: 17px; border-top: 1px solid #edf2f1; }
+.session-progress > div:first-child { display: flex; justify-content: space-between; margin-bottom: 8px; color: #748b87; font-size: 12px; }
+.session-progress strong { color: #436b66; font-weight: 500; }
+.list-actions .status-select { width: 118px; }
 .attendance-stats { gap: 0; margin: 20px 0; padding: 4px 0; border: 1px solid #e3eceb; border-radius: 10px; background: #fff; }
 .stat-card { padding: 17px 22px; border-radius: 0; box-shadow: none; }
 .stat-card + .stat-card { border-left: 1px solid #edf1f0; }

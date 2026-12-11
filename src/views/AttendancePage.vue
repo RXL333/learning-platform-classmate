@@ -26,6 +26,7 @@ const className = ref(data.students[0]?.className || '')
 const selectedDate = ref(today())
 const period = ref('第 1-2 节')
 const query = ref('')
+const statusFilter = ref('全部状态')
 const activeTab = ref('attendance')
 const selectedSession = ref('')
 const addDialog = ref(false)
@@ -46,13 +47,19 @@ const currentSession = computed(() => data.sessions.find(item => item.date === s
 const attendanceRows = computed(() => currentSession.value?.rows || roster.value.map(item => ({ ...item, status: '未点名' })))
 const visibleAttendance = computed(() => {
   const text = query.value.trim().toLowerCase()
-  return attendanceRows.value.filter(item => !text || `${item.id} ${item.name}`.toLowerCase().includes(text))
+  return attendanceRows.value.filter(item => {
+    const matchesText = !text || `${item.id} ${item.name}`.toLowerCase().includes(text)
+    const matchesStatus = statusFilter.value === '全部状态' || item.status === statusFilter.value
+    return matchesText && matchesStatus
+  })
 })
 const visibleStudents = computed(() => {
   const text = query.value.trim().toLowerCase()
   return data.students.filter(item => (!className.value || item.className === className.value) && (!text || `${item.id} ${item.name}`.toLowerCase().includes(text)))
 })
 const counts = computed(() => Object.fromEntries(['总人数', '出勤', '迟到', '请假', '缺勤', '未点名'].map(name => [name, name === '总人数' ? attendanceRows.value.length : attendanceRows.value.filter(row => row.status === name).length])))
+const markedCount = computed(() => counts.value['总人数'] - counts.value['未点名'])
+const markedPercent = computed(() => counts.value['总人数'] ? Math.round(markedCount.value / counts.value['总人数'] * 100) : 0)
 const validImportRows = computed(() => importRows.value.filter(item => !item.error))
 const history = computed(() => [...data.sessions].sort((a, b) => b.date.localeCompare(a.date) || b.period.localeCompare(a.period)))
 function ensureSession() {
@@ -178,11 +185,12 @@ function exportAttendance() {
       <div class="attendance-panel">
         <div class="controls-head"><div><h2>设置本次课次</h2><p>先选择班级、日期和节次，再开始点名</p></div><el-select v-model="selectedSession" clearable placeholder="查看历史考勤" class="history-select" @change="chooseHistory"><el-option v-for="item in history" :key="item.id" :label="`${item.date} · ${item.className} · ${item.period}`" :value="item.id" /></el-select></div>
         <div class="session-controls"><label>班级<el-select v-model="className" placeholder="请选择班级"><el-option v-for="item in classes" :key="item" :label="item" :value="item" /></el-select></label><label>上课日期<el-date-picker v-model="selectedDate" type="date" value-format="YYYY-MM-DD" placeholder="选择日期" :clearable="false" /></label><label>上课节次<el-select v-model="period"><el-option v-for="item in ['第 1-2 节', '第 3-4 节', '第 5-6 节', '第 7-8 节', '第 9-10 节']" :key="item" :label="item" :value="item" /></el-select></label><el-button type="primary" :icon="Calendar" @click="startSession">{{ currentSession ? '已开始考勤' : '开始考勤' }}</el-button></div>
+        <div class="session-progress"><div><span>本次点名进度</span><strong>{{ markedCount }} / {{ counts['总人数'] }} 人</strong></div><el-progress :percentage="markedPercent" :stroke-width="7" /></div>
       </div>
       <div class="attendance-stats"><div v-for="(label, index) in ['总人数', '出勤', '迟到', '请假', '缺勤', '未点名']" :key="label" class="stat-card"><div class="stat-label"><span class="stat-dot" :class="`dot-${index}`"></span>{{ label }}</div><div class="stat-value">{{ counts[label] }}<small>人</small></div></div></div>
       <div class="attendance-panel list-panel">
         <el-tabs v-model="activeTab"><el-tab-pane label="课堂点名" name="attendance" /><el-tab-pane label="学生名单" name="students" /></el-tabs>
-        <div class="list-tools"><div><h2>{{ activeTab === 'attendance' ? '考勤名单' : '学生名单' }}</h2><p>{{ activeTab === 'attendance' ? `${selectedDate} · ${className || '全部班级'} · ${period}` : '管理班级学生信息' }}</p></div><div class="list-actions"><el-input v-model="query" placeholder="搜索姓名或学号" :prefix-icon="Search" clearable /><template v-if="activeTab === 'attendance'"><el-button :icon="Check" @click="markRemaining">未点名全部出勤</el-button><el-button :icon="Download" @click="exportAttendance">导出考勤</el-button></template><el-button v-else type="primary" :icon="Plus" @click="showAdd">添加学生</el-button></div></div>
+        <div class="list-tools"><div><h2>{{ activeTab === 'attendance' ? '考勤名单' : '学生名单' }}</h2><p>{{ activeTab === 'attendance' ? `${selectedDate} · ${className || '全部班级'} · ${period}` : '管理班级学生信息' }}</p></div><div class="list-actions"><el-input v-model="query" placeholder="搜索姓名或学号" :prefix-icon="Search" clearable /><template v-if="activeTab === 'attendance'"><el-select v-model="statusFilter" class="status-select" aria-label="按考勤状态筛选"><el-option v-for="status in ['全部状态', '未点名', ...statuses]" :key="status" :label="status" :value="status" /></el-select><el-button :icon="Check" @click="markRemaining">未点名全部出勤</el-button><el-button :icon="Download" @click="exportAttendance">导出考勤</el-button></template><el-button v-else type="primary" :icon="Plus" @click="showAdd">添加学生</el-button></div></div>
         <el-table v-if="activeTab === 'attendance'" :data="visibleAttendance" stripe class="attendance-table" empty-text="暂无学生，请先导入名单">
           <el-table-column type="index" label="序号" width="70" /><el-table-column prop="id" label="学号" min-width="135" /><el-table-column prop="name" label="姓名" min-width="100" /><el-table-column prop="className" label="班级" min-width="130" />
           <el-table-column label="考勤状态" min-width="120"><template #default="{ row }"><el-tag :type="({ 出勤: 'success', 迟到: 'warning', 请假: 'primary', 缺勤: 'danger', 未点名: 'info' })[row.status]" effect="light">{{ row.status }}</el-tag></template></el-table-column>

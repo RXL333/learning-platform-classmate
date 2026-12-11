@@ -1,17 +1,17 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { ArrowLeft, Calendar, Check, Download, Plus, Search, Upload } from '@element-plus/icons-vue'
+import { ArrowLeft, Calendar, Check, Download, Plus, Search, Upload, User } from '@element-plus/icons-vue'
 import * as XLSX from 'xlsx'
 
 const storageKey = 'zx-classmate-attendance-v1'
 const sampleStudents = [
-  ['20240101', '林知夏', '计算机 1 班'], ['20240102', '周子涵', '计算机 1 班'],
-  ['20240103', '陈思远', '计算机 1 班'], ['20240104', '李沐阳', '计算机 1 班'],
-  ['20240105', '王嘉宁', '计算机 1 班'], ['20240106', '赵明轩', '计算机 1 班'],
-  ['20240107', '刘雨桐', '计算机 1 班'], ['20240108', '许清和', '计算机 1 班'],
-  ['20240201', '沈星宇', '计算机 2 班'], ['20240202', '唐可欣', '计算机 2 班'],
-  ['20240203', '杨书宁', '计算机 2 班'], ['20240204', '孙一诺', '计算机 2 班'],
+  ['20250101', '许安宁', '数字媒体 1 班'], ['20250102', '林一帆', '数字媒体 1 班'],
+  ['20250103', '沈佳禾', '数字媒体 1 班'], ['20250104', '周明朗', '数字媒体 1 班'],
+  ['20250105', '叶青禾', '数字媒体 1 班'], ['20250106', '陈以航', '数字媒体 1 班'],
+  ['20250107', '江雨晴', '数字媒体 1 班'], ['20250108', '徐书言', '数字媒体 1 班'],
+  ['20250201', '罗嘉乐', '数字媒体 2 班'], ['20250202', '宋知遥', '数字媒体 2 班'],
+  ['20250203', '方思齐', '数字媒体 2 班'], ['20250204', '陆予安', '数字媒体 2 班'],
 ].map(([id, name, className]) => ({ id, name, className }))
 function loadData() {
   try {
@@ -153,7 +153,7 @@ function downloadCsv(filename, rows) {
   const url = URL.createObjectURL(new Blob(['\uFEFF' + value], { type: 'text/csv;charset=utf-8' }))
   const link = document.createElement('a'); link.href = url; link.download = filename; link.click(); URL.revokeObjectURL(url)
 }
-function downloadTemplate() { downloadCsv('学生名单模板.csv', [['学号', '姓名', '班级'], ['20240109', '张同学', '计算机 1 班']]) }
+function downloadTemplate() { downloadCsv('学生名单模板.csv', [['学号', '姓名', '班级'], ['20250109', '张同学', '数字媒体 1 班']]) }
 function exportAttendance() {
   if (!currentSession.value) { ElMessage.warning('请先开始本次考勤'); return }
   downloadCsv(`${selectedDate.value}-${className.value}-${period.value}-考勤.csv`, [['学号', '姓名', '班级', '日期', '节次', '考勤状态'], ...currentSession.value.rows.map(row => [row.id, row.name, row.className, selectedDate.value, period.value, row.status])])
@@ -162,11 +162,21 @@ function exportAttendance() {
 
 <template>
   <div class="attendance-app">
-    <header class="attendance-header"><div class="attendance-header-inner"><router-link to="/assignment3" class="back-link"><el-icon><ArrowLeft /></el-icon> 智学云课堂</router-link><span class="header-divider"></span><strong>课堂考勤</strong><span class="header-end">教师工作台</span></div></header>
+    <aside class="attendance-sidebar">
+      <div class="sidebar-brand"><span class="brand-mark">学</span><div><strong>智学云课堂</strong><small>TEACHER WORKSPACE</small></div></div>
+      <p class="sidebar-label">教学管理</p>
+      <nav class="sidebar-nav" aria-label="考勤管理">
+        <button type="button" :class="{ active: activeTab === 'attendance' }" @click="activeTab = 'attendance'"><el-icon><Calendar /></el-icon> 课堂点名</button>
+        <button type="button" :class="{ active: activeTab === 'students' }" @click="activeTab = 'students'"><el-icon><User /></el-icon> 学生名单</button>
+      </nav>
+      <div class="sidebar-note"><span>当前课次</span><strong>{{ className || '请选择班级' }}</strong><small>{{ selectedDate }} · {{ period }}</small></div>
+      <router-link to="/assignment3" class="sidebar-back"><el-icon><ArrowLeft /></el-icon> 返回课程首页</router-link>
+    </aside>
     <main class="attendance-main">
-      <div class="attendance-title"><div><div class="eyebrow">CLASS ATTENDANCE</div><h1>课堂考勤</h1><p>记录每一次到课，掌握班级学习情况</p></div><div class="title-actions"><el-button :icon="Download" @click="downloadTemplate">下载名单模板</el-button><el-button type="primary" :icon="Upload" @click="inputRef?.click()">导入学生名单</el-button><input ref="inputRef" type="file" accept=".csv,.xlsx,.xls" class="file-input" @change="pickFile" /></div></div>
+      <div class="workspace-path">教学管理 <span>/</span> 课堂考勤 <span class="workspace-role">教师工作台</span></div>
+      <div class="attendance-title"><div><div class="eyebrow">CLASSROOM / ATTENDANCE</div><h1>课堂考勤 <span class="session-badge" :class="{ started: currentSession }">{{ currentSession ? '进行中' : '待开始' }}</span></h1><p>选择上课班级，记录每一次课堂出勤</p></div><div class="title-actions"><el-button :icon="Download" @click="downloadTemplate">下载名单模板</el-button><el-button type="primary" :icon="Upload" @click="inputRef?.click()">导入学生名单</el-button><input ref="inputRef" type="file" accept=".csv,.xlsx,.xls" class="file-input" @change="pickFile" /></div></div>
       <div class="attendance-panel">
-        <div class="controls-head"><div><h2>考勤课次</h2><p>选择班级和上课时间</p></div><el-select v-model="selectedSession" clearable placeholder="查看历史考勤" class="history-select" @change="chooseHistory"><el-option v-for="item in history" :key="item.id" :label="`${item.date} · ${item.className} · ${item.period}`" :value="item.id" /></el-select></div>
+        <div class="controls-head"><div><h2>设置本次课次</h2><p>先选择班级、日期和节次，再开始点名</p></div><el-select v-model="selectedSession" clearable placeholder="查看历史考勤" class="history-select" @change="chooseHistory"><el-option v-for="item in history" :key="item.id" :label="`${item.date} · ${item.className} · ${item.period}`" :value="item.id" /></el-select></div>
         <div class="session-controls"><label>班级<el-select v-model="className" placeholder="请选择班级"><el-option v-for="item in classes" :key="item" :label="item" :value="item" /></el-select></label><label>上课日期<el-date-picker v-model="selectedDate" type="date" value-format="YYYY-MM-DD" placeholder="选择日期" :clearable="false" /></label><label>上课节次<el-select v-model="period"><el-option v-for="item in ['第 1-2 节', '第 3-4 节', '第 5-6 节', '第 7-8 节', '第 9-10 节']" :key="item" :label="item" :value="item" /></el-select></label><el-button type="primary" :icon="Calendar" @click="startSession">{{ currentSession ? '已开始考勤' : '开始考勤' }}</el-button></div>
       </div>
       <div class="attendance-stats"><div v-for="(label, index) in ['总人数', '出勤', '迟到', '请假', '缺勤', '未点名']" :key="label" class="stat-card"><div class="stat-label"><span class="stat-dot" :class="`dot-${index}`"></span>{{ label }}</div><div class="stat-value">{{ counts[label] }}<small>人</small></div></div></div>
